@@ -1,4 +1,4 @@
-name: Deploy Backend to WSL (Development)
+name: Deploy Backend to Dev Server (Development)
 
 on:
   push:
@@ -15,8 +15,8 @@ jobs:
         run: |
           cd /home/administrator/guardian-backend
           git fetch origin
-          git checkout Development
-          git pull origin Development
+          git checkout -f Development
+          git reset --hard origin/Development
 
       - name: Install dependencies
         run: |
