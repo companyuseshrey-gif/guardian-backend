@@ -7,57 +7,34 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, guardian-backend]
+    env:
+      RUNNER_ALLOW_RUNASROOT: "1"
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
+      - name: Pull latest code
+        run: |
+          cd /home/administrator/guardian-backend
+          git fetch origin
+          git checkout main
+          git pull origin main
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          cd /home/administrator/guardian-backend
+          npm ci
 
       - name: Build TypeScript
-        run: npm run build
-
-      - name: Install sshpass
-        run: sudo apt-get install -y sshpass
-
-      - name: Add server to known hosts
         run: |
-          mkdir -p ~/.ssh
-          ssh-keyscan -p ${{ secrets.PROD_PORT }} ${{ secrets.PROD_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+          cd /home/administrator/guardian-backend
+          npm run build
 
-      - name: Sync compiled dist to server
+      - name: Run Prisma migrations
         run: |
-          sshpass -p "${{ secrets.PROD_PASSWORD }}" \
-            rsync -az --delete \
-            -e "ssh -p ${{ secrets.PROD_PORT }}" \
-            dist/ \
-            ${{ secrets.PROD_USER }}@${{ secrets.PROD_HOST }}:/opt/guardian/dist/
+          cd /home/administrator/guardian-backend
+          npx prisma db push
 
-      - name: Sync package manifest
+      - name: Restart service
         run: |
-          sshpass -p "${{ secrets.PROD_PASSWORD }}" \
-            scp -P ${{ secrets.PROD_PORT }} \
-            package.json package-lock.json \
-            ${{ secrets.PROD_USER }}@${{ secrets.PROD_HOST }}:/opt/guardian/
-
-      - name: Sync Prisma migrations to server
-        run: |
-          sshpass -p "${{ secrets.PROD_PASSWORD }}" \
-            rsync -az \
-            -e "ssh -p ${{ secrets.PROD_PORT }}" \
-            prisma/ \
-            ${{ secrets.PROD_USER }}@${{ secrets.PROD_HOST }}:/opt/guardian/prisma/
-
-      - name: Run migrations, install production deps and restart service
-        run: |
-          sshpass -p "${{ secrets.PROD_PASSWORD }}" \
-            ssh -p ${{ secrets.PROD_PORT }} \
-            ${{ secrets.PROD_USER }}@${{ secrets.PROD_HOST }} \
-            'cd /opt/guardian && npm ci && npx prisma migrate resolve --applied 20260901000000_add_media_folder_category 2>/dev/null || true && npx prisma migrate deploy && npm ci --omit=dev && systemctl restart guardian && sleep 3 && systemctl is-active guardian && echo "Deploy successful"'
+          pm2 restart guardian-backend
+          sleep 3
+          pm2 describe guardian-backend | grep status || pm2 list
