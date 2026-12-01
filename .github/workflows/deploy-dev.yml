@@ -33,6 +33,15 @@ jobs:
           cd /home/administrator/guardian-backend
           npm run build
 
+      - name: Sync frontend files
+        run: |
+          cd /home/administrator/guardian-frontend
+          git fetch origin
+          git checkout -f Development
+          git reset --hard origin/Development
+          cp -r dist/* /home/administrator/guardian-backend/public/
+          echo "Frontend files synced"
+
       - name: Restart backend
         run: |
           pm2 restart guardian-backend
