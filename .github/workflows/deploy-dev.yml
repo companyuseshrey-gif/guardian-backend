@@ -23,10 +23,10 @@ jobs:
           cd /home/administrator/guardian-backend
           npm ci
 
-      - name: Run database migrations
+      - name: Sync database schema
         run: |
           cd /home/administrator/guardian-backend
-          npx prisma migrate deploy
+          npx prisma db push --accept-data-loss
 
       - name: Build TypeScript
         run: |
